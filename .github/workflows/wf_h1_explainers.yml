@@ -1,0 +1,48 @@
+name: "headings: simple-explainers index"
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply heading fixes
+        run: |
+          python3 - <<'PYEOF'
+          import re
+
+          p = 'index.html'
+          s = open(p, encoding='utf-8').read()
+
+          if '<h1' in s.lower():
+              print('already has h1')
+          else:
+              if '</head>' not in s:
+                  m = re.search(r'<li>', s)
+                  if m:
+                      s = s[:m.start()] + '</head>\n<body>\n<nav class="ow-sites" aria-label="\u0627\u0644\u0645\u0648\u0627\u0642\u0639" dir="rtl"><ul>\n' + s[m.start():]
+              j = s.find('</nav>')
+              if j > 0:
+                  h1 = '\n<h1 style="max-width:1040px;margin:24px auto 0;padding:0 16px;font-size:1.6rem;line-height:1.45">\u0634\u0631\u0648\u062d\u0627\u062a \u0628\u0628\u0633\u0627\u0637\u0629</h1>'
+                  s = s[:j + len('</nav>')] + h1 + s[j + len('</nav>'):]
+              open(p, 'w', encoding='utf-8').write(s)
+              print('changed')
+
+          PYEOF
+      - name: Commit and push
+        run: |
+          git config user.name "estate-audit"
+          git config user.email "estate-audit@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -m "index: close head, add h1"
+            git push
+          fi
