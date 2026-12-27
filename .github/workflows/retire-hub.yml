@@ -1,0 +1,41 @@
+name: retire the old hub
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  retire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: noindex the old hub and send its readers to the surviving one
+        run: |
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path('index.html')
+          s = p.read_text(encoding='utf-8')
+          if 'name="robots" content="noindex' in s:
+              print('already noindex'); raise SystemExit(0)
+          head = s.lower().find('</head>')
+          meta = '<meta name="robots" content="noindex,follow">\n'
+          s = s[:head] + meta + s[head:]
+          banner = ('<div style="max-width:820px;margin:16px auto;padding:14px 18px;background:#f4f7f9;'
+                    'border:1px solid #dbe4e8;border-radius:12px;font:15px/1.8 system-ui,sans-serif;text-align:right">'
+                    'الشروحات الجديدة بقت كلها في مكان واحد: '
+                    '<a href="https://msalah3003-blip.github.io/sharh-bebasata/">شروحات ببساطة</a>.</div>\n')
+          m = re.search(r'<body[^>]*>', s, re.I)
+          s = s[:m.end()] + banner + s[m.end():]
+          p.write_text(s, encoding='utf-8')
+          print('banner and noindex added')
+          PY
+      - name: commit and push with a checked status
+        run: |
+          git config user.name "msalah3003-blip"
+          git config user.email "msalah3003-blip@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing to change"; exit 0; fi
+          git commit -m "hub: the old hub stops competing and points at the surviving one" -m "sharh-bebasata now carries the six articles, so this page is a duplicate hub. GitHub Pages has no server redirect, so it is noindex,follow with a visible pointer instead." -m "Agent: agent-01MAVAQEGFY027E91946DHW2GY"
+          ok=0
+          for i in 1 2 3 4; do git pull --rebase --autostash -q origin main || true; if git push origin HEAD:main; then ok=1; break; fi; sleep 6; done
+          if [ "$ok" != 1 ]; then echo "PUSH FAILED after 4 attempts"; exit 1; fi
+          echo "pushed $(git rev-parse HEAD)"
